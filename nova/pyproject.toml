@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nova-agent"
+version = "0.1.0"
+description = "A local-first voice-and-text desktop agent for Windows"
+requires-python = ">=3.10"
+dependencies = [
+    "requests>=2.31",
+    "psutil>=5.9",
+]
+
+[project.optional-dependencies]
+windows = ["pygetwindow>=0.0.9", "pywin32>=306"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+nova = "nova.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["nova*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
