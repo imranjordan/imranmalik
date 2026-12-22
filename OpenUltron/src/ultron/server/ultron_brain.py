@@ -514,8 +514,8 @@ def _env_disabled(name: str) -> bool:
     return os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on")
 
 
-def desktop_control_enabled() -> bool:  # Windows only (UI Automation)
-    return sys.platform == "win32" and not _env_disabled(
+def desktop_control_enabled() -> bool:  # Windows (UI Automation), macOS (Accessibility)
+    return sys.platform in ("win32", "darwin") and not _env_disabled(
         "ULTRON_DISABLE_DESKTOP_CONTROL"
     )
 

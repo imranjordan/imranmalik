@@ -14,17 +14,31 @@ Windows-only features work on macOS too.
 
 | Step | Windows code | macOS replacement | Status |
 |---|---|---|---|
-| 1. Mouse clicks and typing | Win32 `SendInput` via `ctypes` | Quartz `CGEvent` (pyobjc) | Not started |
-| 2. Reading buttons and fields | UI Automation (`uiautomation`) in `src/ultron/server/desktop_control.py` | Accessibility API (`AXUIElement`, pyobjc) | Not started |
-| 3. Pilot mode | `src/ultron/server/pilot_mode.py` | Uses steps 1 and 2 | Not started |
-| 4. AI cursor, status pill, "Esc twice" stop | Win32 windows and hooks | Click-through `NSWindow`, `NSEvent` global monitor | Not started |
+| 1. Mouse clicks and typing | Win32 `SendInput` via `ctypes` | Quartz `CGEvent` (pyobjc) | Written, not yet run on a Mac |
+| 2. Reading buttons and fields | UI Automation (`uiautomation`) in `src/ultron/server/desktop_control.py` | Accessibility API (`AXUIElement`, pyobjc) in `desktop_control_mac.py` | Written, not yet run on a Mac |
+| 3. Pilot mode | `src/ultron/server/pilot_mode.py` | Uses steps 1 and 2; Esc-twice stop and Mac prompt added | Written, not yet run on a Mac |
+| 4. AI cursor and status pill | Win32 layered windows (`pilot_cursor.py`) | Click-through `NSWindow` | Not started (skipped on Mac for now; the real pointer still moves) |
 | 5. Floating orb and tray icon | tkinter, pystray, Win32 in `src/ultron/ultron_desktop.py` | tkinter + menu-bar icon on the main thread | Not started |
-| 6. Launcher | `Start Ultron.cmd` | `Start Ultron.command` | Not started |
+| 6. Launcher | `Start Ultron.cmd` | `Start Ultron.command` (server + HUD in the browser) | Written, not yet run on a Mac |
 
 ## macOS permissions needed
 
 System Settings → Privacy & Security: **Accessibility** (click and type),
 **Screen Recording** (window snapshots), **Microphone** (voice).
+
+## How it works on a Mac
+
+`desktop_control.py` replaces itself with `desktop_control_mac.py` when it is
+imported on macOS, so Pilot mode, the brain and `pc_control` use it unchanged.
+A "window handle" there is the app's process id. Windows shortcuts the model
+writes (ctrl+s, alt+f4, f5) are pressed as their Mac versions (cmd+s, cmd+w,
+cmd+r), and risky ones (cmd+q, cmd+w, cmd+backspace, Force Quit, ...) still
+wait for a yes. `tests/test_desktop_control_mac.py` checks that logic with fake
+pyobjc modules, so it runs on any OS.
+
+To check on a Mac which controls Ultron sees in the front window:
+
+    uv run python -m ultron.server.desktop_control_mac
 
 ## Testing
 

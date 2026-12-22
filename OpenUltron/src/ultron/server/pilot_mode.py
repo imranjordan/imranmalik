@@ -17,9 +17,12 @@ import json
 import logging
 import os
 import re
+import sys
 import threading
 import time
 from typing import Any
+
+_MAC = sys.platform == "darwin"
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +74,17 @@ done "2 plus 3 is 5."
 Never close, delete or change anything the request didn't ask for.
 Never type passwords, PINs or card numbers. If you can't do it, say why, then done."""
 
+
+
+def _prompt() -> str:
+    """The Pilot prompt for this computer: on a Mac it's a Mac, with Mac shortcuts."""
+    if not _MAC:
+        return PROMPT
+    return PROMPT.replace("the user's Windows PC", "the user's Mac").replace(
+        "e.g. enter, ctrl+t, alt+tab, pagedown", "e.g. enter, cmd+t, cmd+tab, pagedown"
+    )
+
+
 _CMD = re.compile(
     r"^(?P<cmd>open|click|point|type|press|scroll|wait|say|done)\b\s*(?P<rest>.*)$",
     re.I,
@@ -116,7 +130,7 @@ def parse(line: str) -> tuple[str, dict[str, Any]] | None:
     return None
 
 
-# -- stop switches (Windows) ---------------------------------------------------------
+# -- stop switches (Windows and macOS) -----------------------------------------------------
 
 
 class _Stop:
@@ -130,11 +144,21 @@ class _Stop:
         threading.Thread(target=self._watch, daemon=True, name="pilot-esc").start()
 
     def _watch(self) -> None:
-        user32 = ctypes.windll.user32
+        if _MAC:
+            from ultron.server import desktop_control as dc
+
+            def esc_down() -> bool:
+                return dc.key_down(dc.ESC_KEYCODE)
+        else:
+            user32 = ctypes.windll.user32
+
+            def esc_down() -> bool:
+                return bool(user32.GetAsyncKeyState(0x1B) & 0x8000)
+
         presses: list[float] = []
         was_down = False
         while not self._done.is_set():
-            down = bool(user32.GetAsyncKeyState(0x1B) & 0x8000)
+            down = esc_down()
             if down and not was_down and time.time() > self.quiet_until:
                 presses = [t for t in presses if time.time() - t < 1.0] + [time.time()]
                 if len(presses) >= 2:
@@ -157,6 +181,10 @@ class _Stop:
 
 
 def _cursor_pos() -> tuple[int, int]:
+    if _MAC:
+        from ultron.server import desktop_control as dc
+
+        return dc.cursor_pos()
     pt = (ctypes.c_long * 2)()
     ctypes.windll.user32.GetCursorPos(pt)
     return pt[0], pt[1]
@@ -343,8 +371,6 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915 
     STATE.update(step=0, since=time.time(), took=0.0)
     desktop_control.GLIDE = True  # the pointer flies to each target, so you see it move
     if hasattr(desktop_control, "CURSOR"):  # the floating cursor starts at the pointer
-        from ultron import pilot_cursor
-
         x, y = _cursor_pos()
         _cursor(
             x=x,
@@ -357,7 +383,10 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915 
             target=None,
             linger=0.0,
         )
-        pilot_cursor.start()
+        if not _MAC:  # ponytail: the floating cursor is drawn with Win32 for now
+            from ultron import pilot_cursor
+
+            pilot_cursor.start()
     done_lines: list[str] = []
     opened = ""  # an app Pilot just opened: read that window, not whatever is in front
     linger = 2.5  # how long the cursor's last chip stays
@@ -399,7 +428,7 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915 
             m = _WINDOW.search(screen)
             app = json.loads(f'"{m[1]}"') if m else ""
             msgs = [
-                {"role": "system", "content": PROMPT},
+                {"role": "system", "content": _prompt()},
                 {
                     "role": "user",
                     "content": f"Request: {said}\n\nDone so far:\n"

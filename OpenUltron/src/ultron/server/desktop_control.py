@@ -14,14 +14,26 @@ Password fields (flagged by Windows itself) are never typed into.
 from __future__ import annotations
 
 import ctypes
-import ctypes.wintypes as w
 import functools
 import math
 import re
+import sys
 import time
 from typing import Any, NamedTuple
 
 import psutil
+
+if sys.platform == "darwin":
+    # On a Mac the same tools are built on the Accessibility API and Quartz events:
+    # whoever imports this module gets desktop_control_mac in its place (the import
+    # system returns what sys.modules holds once this file has run).
+    import importlib
+
+    sys.modules[__name__] = importlib.import_module(
+        "ultron.server.desktop_control_mac"
+    )
+else:
+    import ctypes.wintypes as w
 
 TOOLS = [
     {
@@ -190,8 +202,9 @@ _VK = {
 }
 _VK.update({f"f{i}": 0x6F + i for i in range(1, 13)})
 
-_user32 = ctypes.windll.user32
-_kernel32 = ctypes.windll.kernel32
+if sys.platform != "darwin":
+    _user32 = ctypes.windll.user32
+    _kernel32 = ctypes.windll.kernel32
 
 
 # -- real input --------------------------------------------------------------------

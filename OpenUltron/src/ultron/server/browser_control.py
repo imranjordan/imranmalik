@@ -17,6 +17,7 @@ from __future__ import annotations
 import os
 import queue
 import re
+import sys
 import threading
 from pathlib import Path
 from typing import Any, Callable
@@ -472,7 +473,7 @@ def execute(action: str, args: dict[str, Any]) -> str:
         _last_f12 = time.monotonic()
         from ultron.server.ultron_brain import desktop_control_enabled
 
-        if desktop_control_enabled():
+        if desktop_control_enabled() and sys.platform == "win32":
             # Real F12: bring the Ultron Edge to the front and press F12 at the OS
             # level (instant, keeps the page and its state).
             from ultron.server import desktop_control
